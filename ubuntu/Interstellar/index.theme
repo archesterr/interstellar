@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=X-GNOME-Metatheme
+Name=Interstellar
+Comment=Amber dust, ice and deep space (based on Yaru)
+Encoding=UTF-8
+
+[X-GNOME-Metatheme]
+GtkTheme=Interstellar
+IconTheme=Interstellar-Icons
+CursorTheme=Interstellar-Cursor

@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Installs the Interstellar icon theme (amber/deep-space Yaru) and/or the Interstellar cursor (glowing amber outline). Run without sudo.
+set -euo pipefail
+cd "$(dirname "$0")"
+. ../lib.sh
+ICONS="${XDG_DATA_HOME:-$HOME/.local/share}/icons"
+mkdir -p "$ICONS"
+
+install_theme() {
+  rm -rf "$ICONS/$1"; cp -a "$1" "$ICONS/$1"
+  find "$ICONS/$1" -type d -exec chmod 755 {} +; find "$ICONS/$1" -type f -exec chmod 644 {} +
+}
+
+if want icons; then
+  install_theme Interstellar-Icons
+  gtk-update-icon-cache -f -t "$ICONS/Interstellar-Icons" >/dev/null 2>&1 || true
+  gsettings set org.gnome.desktop.interface icon-theme 'Interstellar-Icons'
+  python3 "$KIT_ROOT"/kit.py look icons Interstellar-Icons
+  echo "  ✓ icons: Interstellar-Icons"
+fi
+
+if want cursor; then
+  install_theme Interstellar-Cursor
+  # legacy / Xwayland apps read the default cursor from ~/.icons/default
+  mkdir -p "$HOME/.icons/default"
+  [ -f "$HOME/.icons/default/index.theme" ] && [ ! -f "$HOME/.icons/default/index.theme.yours" ] \
+    && ! grep -q Interstellar-Cursor "$HOME/.icons/default/index.theme" \
+    && cp "$HOME/.icons/default/index.theme" "$HOME/.icons/default/index.theme.yours"
+  printf '[Icon Theme]\nName=Default\nInherits=Interstellar-Cursor\n' > "$HOME/.icons/default/index.theme"
+  gsettings set org.gnome.desktop.interface cursor-theme 'Adwaita'; sleep 0.5     # a real change makes running apps reload it
+  gsettings set org.gnome.desktop.interface cursor-theme 'Interstellar-Cursor'
+  python3 "$KIT_ROOT"/kit.py look cursor Interstellar-Cursor
+  # Make it stick everywhere: GTK settings files and the login-session environment can override gsettings
+  size=$(gsettings get org.gnome.desktop.interface cursor-size 2>/dev/null | grep -o '[0-9]\+' | head -1 || true); size=${size:-24}
+  setini() {  # key value file
+    local f=$3; mkdir -p "$(dirname "$f")"; [ -f "$f" ] || printf '[Settings]\n' > "$f"
+    grep -q '^\[Settings\]' "$f" || printf '[Settings]\n' >> "$f"
+    if grep -q "^$1=" "$f"; then sed -i "s|^$1=.*|$1=$2|" "$f"; else sed -i "/^\[Settings\]/a $1=$2" "$f"; fi
+  }
+  for v in 3.0 4.0; do setini gtk-cursor-theme-name Interstellar-Cursor "$HOME/.config/gtk-$v/settings.ini"; done
+  mkdir -p "$HOME/.config/environment.d"
+  printf 'XCURSOR_THEME=Interstellar-Cursor\nXCURSOR_SIZE=%s\n' "$size" > "$HOME/.config/environment.d/50-interstellar-cursor.conf"
+  echo "  ✓ cursor: Interstellar-Cursor"
+  if [ -n "${XCURSOR_THEME:-}" ] && [ "$XCURSOR_THEME" != Interstellar-Cursor ]; then echo "  ! this session still has XCURSOR_THEME=$XCURSOR_THEME - log out and in once"
+  else echo "  (the cursor changes in most apps at once; log out and in once so all of them, and the desktop itself, use it)"; fi
+fi
