@@ -1,0 +1,4 @@
+/* INTERSTELLAR-THEME: deep-space blue new-tab and home pages */
+@-moz-document url("about:newtab"), url("about:home"), url("about:privatebrowsing") {
+  body, html { background-color: #08090c !important; color: #c5cad0 !important; }
+}

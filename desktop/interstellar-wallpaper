@@ -1,0 +1,230 @@
+#!/usr/bin/env python3
+"""interstellar-wallpaper: fit Interstellar wallpapers to your monitors, fetch some, rotate them at random.
+
+  fetch [N]         download about N (default 10) wallpapers from 4kwallpapers.com/interstellar
+  rotate            pick random wallpaper(s), fit them to the monitors you have now, set them (+ lock screen)
+  status            monitors, wallpapers, timer
+  on [MINUTES]      rotate at login and every MINUTES (default 30), via a systemd user timer
+  off               stop rotating
+
+Downloaded pictures stay in ~/.local/share/interstellar/wallpapers on your machine; they are the sites' and artists' work,
+for personal use. Put your own pictures in that folder too."""
+import json, os, pathlib, random, re, subprocess, sys, time, urllib.request
+
+HOME = pathlib.Path.home()
+INTERSTELLAR = HOME / ".local/share/interstellar"; WALLS = INTERSTELLAR / "wallpapers"; CUR = INTERSTELLAR / "current"; ST = INTERSTELLAR / "state"
+BASE = os.environ.get("INTERSTELLAR_WALL_BASE", "https://4kwallpapers.com")
+UA = "Mozilla/5.0 (X11; Linux x86_64; rv:130.0) Gecko/20100101 Firefox/130.0 interstellar"
+UNITS = HOME / ".config/systemd/user"
+try:
+    from PIL import Image, ImageFilter, ImageOps, ImageStat
+except ImportError:
+    Image = None
+
+
+def sh(*a):
+    return subprocess.run(a, capture_output=True, text=True, timeout=30)
+
+
+def _xrandr():
+    out = sh("xrandr", "--listmonitors").stdout
+    return [(n, int(w), int(h), int(x), int(y)) for n, w, h, x, y in
+            re.findall(r"^\s*\d+:\s+[+*]*(\S+)\s+(\d+)/\d+x(\d+)/\d+([+-]\d+)([+-]\d+)", out, re.M)]
+
+
+def parse_mutter(state):
+    """GetCurrentState() -> [(name, w, h, x, y)]. Sizes are the real pixels of each screen's current mode.
+    shortcut: logical x/y are multiplied by their scale, exact only when all screens share one scale."""
+    _serial, mons, logical, _props = state
+    cur = {}
+    for spec, modes, _p in mons:
+        for md in modes:
+            if md[6].get("is-current"):
+                cur[spec[0]] = (int(md[1]), int(md[2]))
+    out = []
+    for x, y, scale, _tr, _primary, specs, _p in logical:
+        for s in specs[:1]:                                  # mirrored screens count once
+            if s[0] in cur:
+                out.append((s[0], cur[s[0]][0], cur[s[0]][1], round(x * scale), round(y * scale)))
+    return out
+
+
+def _mutter():
+    from gi.repository import Gio
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+    r = bus.call_sync("org.gnome.Mutter.DisplayConfig", "/org/gnome/Mutter/DisplayConfig", "org.gnome.Mutter.DisplayConfig",
+                      "GetCurrentState", None, None, Gio.DBusCallFlags.NONE, 5000, None)
+    return parse_mutter(r.unpack())
+
+
+def monitors():
+    """[(name, w, h, x, y)] from the session (Mutter on Wayland, xrandr otherwise, either as the fallback); remembered,
+    so the background timer still works without a display."""
+    order = (_mutter, _xrandr) if os.environ.get("XDG_SESSION_TYPE") == "wayland" else (_xrandr, _mutter)
+    for f in order:
+        try:
+            m = f()
+            if m:
+                ST.mkdir(parents=True, exist_ok=True); (ST / "monitors.json").write_text(json.dumps(m)); return m
+        except Exception:
+            pass
+    try:
+        return [tuple(x) for x in json.loads((ST / "monitors.json").read_text())]
+    except Exception:
+        print("  (couldn't read your monitors - assuming one 1920x1080 screen; install x11-xserver-utils)")
+        return [("default", 1920, 1080, 0, 0)]
+
+
+def canvas(mons):
+    x0, y0 = min(m[3] for m in mons), min(m[4] for m in mons)
+    return x0, y0, max(m[3] + m[1] for m in mons) - x0, max(m[4] + m[2] for m in mons) - y0
+
+
+def pool():
+    f = sorted(p for p in WALLS.glob("*") if p.suffix.lower() in (".jpg", ".jpeg", ".png"))
+    return f or [p for p in [INTERSTELLAR / "interstellar-wallpaper-3840x1080.jpg"] if p.exists()]
+
+
+def cover(im, w, h):
+    s = max(w / im.width, h / im.height)
+    im = im.resize((max(w, round(im.width * s)), max(h, round(im.height * s))), Image.LANCZOS)
+    l, t = (im.width - w) // 2, (im.height - h) // 2
+    return im.crop((l, t, l + w, t + h))
+
+
+def gset(schema, key, val):
+    sh("gsettings", "set", schema, key, val)
+
+
+def set_wall(path):
+    cur = sh("gsettings", "get", "org.gnome.desktop.background", "picture-uri").stdout.strip()
+    ST.mkdir(parents=True, exist_ok=True)
+    if not (ST / "wallpaper.prev").exists() and cur and "/.local/share/interstellar/" not in cur:
+        (ST / "wallpaper.prev").write_text(cur + "\n")          # rollback target
+    uri = f"'file://{path}'"
+    for k in ("picture-uri", "picture-uri-dark"):
+        gset("org.gnome.desktop.background", k, uri)
+    gset("org.gnome.desktop.background", "picture-options", "'spanned'")
+    gset("org.gnome.desktop.screensaver", "picture-uri", uri)
+    gset("org.gnome.desktop.screensaver", "picture-options", "'spanned'")
+
+
+def rotate():
+    mons = monitors(); x0, y0, W, H = canvas(mons); files = pool()
+    if not files:
+        sys.exit("no wallpapers yet - run: tars wallpaper fetch")
+    if Image is None:                                   # no Pillow: can't resize, so prefer files that already fit
+        fit = [f for f in files if re.search(rf"-{W}x{H}\.", f.name)] or files
+        path = random.choice(fit); print(f"  {path.name} (install python3-pil to fit other sizes)")
+    else:
+        # a picture shaped like the whole desktop (dual-monitor wallpaper) spans it; otherwise each monitor gets its own
+        wide = [f for f in files if len(mons) > 1 and abs(Image.open(f).width / Image.open(f).height - W / H) < 0.1 * W / H]
+        if wide:
+            im = cover(Image.open(random.choice(wide)).convert("RGB"), W, H)
+        else:
+            picks = random.sample(files, len(mons)) if len(files) >= len(mons) else random.choices(files, k=len(mons))
+            im = Image.new("RGB", (W, H))
+            for (n, w, h, x, y), f in zip(mons, picks):
+                im.paste(cover(Image.open(f).convert("RGB"), w, h), (x - x0, y - y0))
+        CUR.mkdir(parents=True, exist_ok=True)
+        path = CUR / f"wall-{int(time.time() * 1000)}.jpg"; im.save(path, quality=92)
+        for old in CUR.glob("wall-*.jpg"):
+            if old != path: old.unlink()
+        print(f"  {len(mons)} monitor(s), {W}x{H}: set")
+    set_wall(path)
+
+
+def get(url, binary=False, ref=None):
+    req = urllib.request.Request(url, headers={"User-Agent": UA, **({"Referer": ref} if ref else {})})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        d = r.read()
+    return d if binary else d.decode("utf-8", "replace")
+
+
+def best_size(vs, W, H, mw, mh):
+    """vs = [(w, h, url)]: the whole-desktop size if the site has it, else the smallest landscape one that still covers a monitor."""
+    for v in vs:
+        if (v[0], v[1]) == (W, H): return v
+    land = [v for v in vs if v[0] >= v[1]]
+    big = [v for v in land if v[0] >= mw and v[1] >= mh]
+    shaped = [v for v in big if abs(v[0] / v[1] - mw / mh) < 0.08 * mw / mh]
+    pick = shaped or big
+    return min(pick, key=lambda v: v[0] * v[1]) if pick else max(land or vs, key=lambda v: v[0] * v[1])
+
+
+def fetch(n=10):
+    mons = monitors(); _, _, W, H = canvas(mons)
+    mw, mh = max(m[1] for m in mons), max(m[2] for m in mons)
+    WALLS.mkdir(parents=True, exist_ok=True)
+    have = {m[1] for f in WALLS.glob("*") if (m := re.match(r"(\d+)-", f.name))}
+    print(f"  your desktop: {len(mons)} monitor(s), {W}x{H} total")
+    pages = {}
+    for pg in (1, 2, 3):
+        try:
+            html = get(f"{BASE}/interstellar" + (f"?page={pg}" if pg > 1 else ""))
+        except Exception as e:
+            print(f"  couldn't read the wallpaper list ({e})"); break
+        for url, wid in re.findall(r'href="(?:https?://[^"/]*)?(/[a-z0-9-]+/[a-z0-9-]+-(\d+)\.html)"', html):
+            if wid not in have: pages.setdefault(wid, url)
+        if len(pages) >= 3 * n: break
+        time.sleep(1)
+    ids = list(pages); random.shuffle(ids); got = 0
+    for wid in ids:
+        if got >= n: break
+        time.sleep(1)                                   # be gentle with the site
+        try:
+            page = get(BASE + pages[wid])
+            vs = [(int(w), int(h), u) for u, w, h in
+                  re.findall(rf'(/images/wallpapers/[a-z0-9-]+-(\d+)x(\d+)-{wid}\.(?:jpg|png))', page)]
+            if not vs: continue
+            w, h, u = best_size(vs, W, H, mw, mh)
+            data = get(BASE + u, binary=True, ref=BASE + pages[wid])
+            if len(data) < 20000: continue
+            out = WALLS / f"{wid}-{w}x{h}{pathlib.Path(u).suffix}"; out.write_bytes(data)
+            if Image:
+                Image.open(out).verify()
+            got += 1; print(f"  ✓ {out.name}  ({len(data) // 1024} KB)")
+        except Exception as e:
+            print(f"  skipped {wid}: {e}")
+    print(f"  {got} new, {len(list(WALLS.glob('*')))} wallpapers in {WALLS}")
+    if not got and not have:
+        print("  nothing downloaded (the site may be blocking scripts). Put your own pictures in that folder instead.")
+    return got
+
+
+def sc(*a):
+    return sh("systemctl", "--user", *a)
+
+
+def timer_on(minutes=30):
+    UNITS.mkdir(parents=True, exist_ok=True)
+    (UNITS / "interstellar-wallpaper.service").write_text(
+        f"[Unit]\nDescription=Interstellar wallpaper\n\n[Service]\nType=oneshot\nExecStart={INTERSTELLAR}/interstellar-wallpaper rotate\n")
+    (UNITS / "interstellar-wallpaper.timer").write_text(
+        f"[Unit]\nDescription=Change the Interstellar wallpaper\n\n[Timer]\nOnStartupSec=30s\nOnUnitActiveSec={minutes}min\n\n"
+        "[Install]\nWantedBy=timers.target\n")
+    sc("daemon-reload"); r = sc("enable", "--now", "interstellar-wallpaper.timer")
+    print(f"  ✓ new wallpaper at login and every {minutes} min" if r.returncode == 0 else f"  timer not started: {r.stderr.strip()}")
+
+
+def timer_off():
+    sc("disable", "--now", "interstellar-wallpaper.timer")
+    for u in ("service", "timer"): (UNITS / f"interstellar-wallpaper.{u}").unlink(missing_ok=True)
+    sc("daemon-reload"); print("  ✓ wallpaper rotation off")
+
+
+def status():
+    mons = monitors(); _, _, W, H = canvas(mons)
+    print(f"monitors: {len(mons)}  desktop {W}x{H}  " + "  ".join(f"{m[0]} {m[1]}x{m[2]}+{m[3]}+{m[4]}" for m in mons))
+    print(f"wallpapers: {len(list(WALLS.glob('*')))} in {WALLS}")
+    print("rotation:", sc("is-active", "interstellar-wallpaper.timer").stdout.strip() or "off")
+
+
+if __name__ == "__main__":
+    c = (sys.argv[1:] or ["status"])[0]; a = sys.argv[2:]
+    if c == "fetch": fetch(int(a[0]) if a else 10)
+    elif c in ("rotate", "next"): rotate()
+    elif c == "on": timer_on(int(a[0]) if a else 30)
+    elif c == "off": timer_off()
+    elif c == "status": status()
+    else: print(__doc__)

@@ -1,0 +1,79 @@
+# Interstellar skin for k9s
+k9s:
+  body:
+    fgColor: "#c5cad0"
+    bgColor: default
+    logoColor: "#e7ca98"
+  prompt:
+    fgColor: "#c5cad0"
+    bgColor: default
+    suggestColor: "#ce4919"
+  info:
+    fgColor: "#eb8117"
+    sectionColor: "#c5cad0"
+  dialog:
+    fgColor: "#c5cad0"
+    bgColor: default
+    buttonFgColor: "#08090c"
+    buttonBgColor: "#ce4919"
+    buttonFocusFgColor: "#08090c"
+    buttonFocusBgColor: "#e7ca98"
+    labelFgColor: "#e7ca98"
+    fieldFgColor: "#c5cad0"
+  frame:
+    border:
+      fgColor: "#283141"
+      focusColor: "#eb8117"
+    menu:
+      fgColor: "#c5cad0"
+      keyColor: "#f0b54e"
+      numKeyColor: "#e7ca98"
+    crumbs:
+      fgColor: "#08090c"
+      bgColor: "#ce4919"
+      activeColor: "#e7ca98"
+    status:
+      newColor: "#f0b653"
+      modifyColor: "#e7ca98"
+      addColor: "#f0b54e"
+      errorColor: "#eeae40"
+      highlightColor: "#e7ca98"
+      killColor: "#5b7095"
+      completedColor: "#283141"
+    title:
+      fgColor: "#c5cad0"
+      bgColor: default
+      highlightColor: "#e7ca98"
+      counterColor: "#f0b54e"
+      filterColor: "#eb8117"
+  views:
+    charts:
+      bgColor: default
+      defaultDialColors: ["#ce4919", "#eeae40"]
+      defaultChartColors: ["#ce4919", "#eeae40"]
+    table:
+      fgColor: "#c5cad0"
+      bgColor: default
+      cursorFgColor: "#08090c"
+      cursorBgColor: "#eb8117"
+      markColor: "#e7ca98"
+      header:
+        fgColor: "#e7ca98"
+        bgColor: default
+        sorterColor: "#f0b54e"
+    xray:
+      fgColor: "#c5cad0"
+      bgColor: default
+      cursorColor: "#eb8117"
+      graphicColor: "#ce4919"
+      showIcons: false
+    yaml:
+      keyColor: "#e7ca98"
+      colonColor: "#5b7095"
+      valueColor: "#c5cad0"
+    logs:
+      fgColor: "#c5cad0"
+      bgColor: default
+      indicator:
+        fgColor: "#e7ca98"
+        bgColor: default

@@ -1,0 +1,51 @@
+/* INTERSTELLAR-THEME-START: Interstellar colors for libadwaita / GTK4 apps (Files, Settings, Text Editor...) */
+@define-color accent_color #f0b54e;
+@define-color accent_bg_color #ce4919;
+@define-color accent_fg_color #080a0d;
+
+/* error / warning / success all stay in Interstellar greens */
+@define-color destructive_color #eeae40;
+@define-color destructive_bg_color #a43a14;
+@define-color destructive_fg_color #080a0d;
+@define-color success_color #f0b54e;
+@define-color success_bg_color #ce4919;
+@define-color success_fg_color #080a0d;
+@define-color warning_color #e7ca98;
+@define-color warning_bg_color #aa3d15;
+@define-color warning_fg_color #080a0d;
+@define-color error_color #eeae40;
+@define-color error_bg_color #a43a14;
+@define-color error_fg_color #080a0d;
+
+/* deep-space blue surfaces */
+@define-color window_bg_color #883111;
+@define-color window_fg_color #edd7b0;
+@define-color view_bg_color #0b0d11;
+@define-color view_fg_color #edd7b0;
+@define-color headerbar_bg_color #883111;
+@define-color headerbar_fg_color #edd7b0;
+@define-color headerbar_border_color #edd7b0;
+@define-color headerbar_backdrop_color @window_bg_color;
+@define-color headerbar_shade_color rgba(0, 0, 0, 0.36);
+@define-color headerbar_darker_shade_color rgba(0, 0, 0, 0.9);
+@define-color sidebar_bg_color #883111;
+@define-color sidebar_fg_color #edd7b0;
+@define-color sidebar_backdrop_color #883111;
+@define-color sidebar_shade_color rgba(0, 0, 0, 0.36);
+@define-color secondary_sidebar_bg_color #0c0f13;
+@define-color secondary_sidebar_fg_color #edd7b0;
+@define-color secondary_sidebar_backdrop_color #0c0f13;
+@define-color secondary_sidebar_shade_color rgba(0, 0, 0, 0.36);
+@define-color card_bg_color rgba(240, 181, 78, 0.06);
+@define-color card_fg_color #edd7b0;
+@define-color card_shade_color rgba(0, 0, 0, 0.36);
+@define-color dialog_bg_color #883111;
+@define-color dialog_fg_color #edd7b0;
+@define-color popover_bg_color #883111;
+@define-color popover_fg_color #edd7b0;
+@define-color popover_shade_color rgba(0, 0, 0, 0.25);
+@define-color thumbnail_bg_color #883111;
+@define-color thumbnail_fg_color #edd7b0;
+@define-color shade_color rgba(0, 0, 0, 0.36);
+@define-color scrollbar_outline_color rgba(0, 0, 0, 0.5);
+/* INTERSTELLAR-THEME-END */
