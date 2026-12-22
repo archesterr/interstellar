@@ -65,7 +65,6 @@ The menu lists only the apps and tools found on your machine; your last choice i
 - Parts: `wallpaper wallpapers avatar desktop icons cursor sounds effects dock gdm terminal kitty alacritty foot ghostty konsole xfceterm bash zsh fish ksh nushell p10k tmux fastfetch btop vim bat k9s vscode texteditor firefox chrome appfiles`.
 - What you untick is removed the next time you run it.
 - Log out and back in once so the top bar, dock, cursor, window effects and login screen switch over.
-- Also using [avengersdoomsday](https://github.com/archesterr/avengersdoomsday) (Doom, Stark)? One character is on at a time: installing one takes the other off completely, including wallpapers and timers.
 
 ## The tars command
 

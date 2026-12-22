@@ -22,7 +22,7 @@ kit() { python3 "$ROOT/kit.py" "$@"; }
 # the characters in this repo: characters/*, or the repo itself when it holds just one
 if [ -d characters ]; then CHARS=$(ls characters); else CHARS=$(basename core/*-env.sh -env.sh); fi
 dir_of() { if [ -d "$ROOT/characters/$1" ]; then echo "$ROOT/characters/$1"; else echo "$ROOT"; fi; }
-about() { case $1 in doom) echo "Doctor Doom: emerald, jade and dark iron";; stark) echo "Tony Stark: hot-rod red, gold and arc blue, with J.A.R.V.I.S.";; interstellar) echo "Interstellar: amber, ice and deep space, with TARS";; esac; }
+about() { case $1 in interstellar) echo "Interstellar: amber, ice and deep space, with TARS";; esac; }
 
 char=; mode=menu; only=; skip=; remove=0
 while [ $# -gt 0 ]; do case $1 in
@@ -97,6 +97,12 @@ step() { echo; echo "════ $* ════"; }
 # --- 3. everything of the last character goes away, then this one goes on ---
 step "Clean start"
 SH="$HOME/.local/share/character-kit"; mkdir -p "$SH" "$HOME/.local/bin"
+# any other kit that keeps its notes here has to go first; its own saved copy knows how
+other=$(python3 "$SH/kit.py" active 2>/dev/null || true)
+if [ -n "$other" ] && ! has_line "$CHARS" "$other"; then
+  echo "Another theme kit is on. Taking it off first:"
+  python3 "$SH/kit.py" remove || { echo "It could not be removed completely (see above), so nothing was installed. Finish that, then run this again."; exit 1; }
+fi
 cp -f kit.py lib.sh undo-gdm.sh "$SH/"
 kit begin "$char" "$KIT_PARTS"
 echo; echo "Installing $T: ${KIT_PARTS//,/, }"

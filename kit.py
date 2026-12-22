@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Shared engine of the character kits (Doom, Stark, Interstellar): remembers what your desktop looked like before any
+"""Engine of the Interstellar kit: remembers what your desktop looked like before any
 character, and takes a character off again completely, so nothing of the last one is left when you switch or remove.
 
   kit.py status            which character is on, and anything left over from another one
@@ -17,16 +17,17 @@ CFG = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config")
 SHARE = HOME / ".local/share"
 BASE = SHARE / "character-kit"
 STATE = BASE / "state.json"
-KITS = {"doom": "Doom", "stark": "Stark", "interstellar": "Interstellar"}
-CMDS = {"doom": ["doom"], "stark": ["stark", "jarvis"], "interstellar": ["interstellar", "tars"]}
+KITS = {"interstellar": "Interstellar"}
+CMDS = {"interstellar": ["interstellar", "tars"]}
 # prompt colors each kit wrote into ~/.p10k.zsh, in the order 76 178 39 196 (Powerlevel10k's own)
-P10K = {"doom": "6fcf97 9fe0b8 7fc4ad 4ee08f", "stark": "f0bf4e e7cf98 f0c153 eeba40", "interstellar": "f0b54e e7ca98 f0b653 eeae40"}
-NAME = r"(?:doom|stark|interstellar)"
-# a value one of the kits wrote: 'Doom', 'Doom-Icons', skin: doom, a path in its folder (not just any text with "doom" in it)
+P10K = {"interstellar": "f0b54e e7ca98 f0b653 eeae40"}
+NAME = r"(?:interstellar)"
+# a value one of the kits wrote: 'Interstellar', 'Interstellar-Icons', skin: interstellar, a path in its folder (not just any text with the name in it)
 MINE = re.compile(rf"(?:^|[\"'\s=]){NAME}(?:-Icons|-Cursor|\.profile)?(?=[\"'\s,]|$)|\.local/share/{NAME}/|{NAME}-THEME", re.I)
 CSS = re.compile(rf"{NAME}-THEME", re.I)
-# only these files are ours. ~/.config/doom is also where Doom Emacs keeps its config, so those folders are never deleted whole
+# only these files are ours, so the folder is never deleted whole
 CONF_FILES = ("off", "no-anim", "components", "humor", "honesty", "callsign")
+KDE_FX = ("portal", "hexagon", "energize_a", "glitch")          # the KDE effects in vendor/
 BMW, UT = "burn-my-windows@schneegans.github.com", "user-theme@gnome-shell-extensions.gcampax.github.com"
 IFACE, BG, SS = "org.gnome.desktop.interface", "org.gnome.desktop.background", "org.gnome.desktop.screensaver"
 DOCK = "org.gnome.shell.extensions.dash-to-dock"
@@ -48,7 +49,7 @@ DESKS = {
              "sounds": [("xfconf:xsettings", "/Net/SoundThemeName")], "wallpaper": []},
     "kde": {"theme": [("kde:kdeglobals:General", "ColorScheme")], "icons": [("kde:kdeglobals:Icons", "Theme")], "cursor": [("kde:kcminputrc:Mouse", "cursorTheme")], "sounds": [], "wallpaper": []}}
 KWIN = [("kde:kwinrc:Plugins", f"{x}Enabled") for x in [f"{p}{e}" for p in ("", "kwin4_effect_") for e in ("scale", "fade", "glide")]
-        + [f"kwin{v}_effect_{e}" for v in "56" for e in ("portal", "hexagon")]]
+        + [f"kwin{v}_effect_{e}" for v in "56" for e in KDE_FX]]
 TERM = ("use-theme-colors background-color foreground-color bold-color-same-as-fg cursor-colors-set cursor-background-color cursor-foreground-color "
         "highlight-colors-set highlight-background-color highlight-foreground-color palette").split()
 FF_PREFS = ['user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);', 'user_pref("browser.theme.content-theme", 0);',
@@ -79,6 +80,11 @@ def write(p, text):
 def load():
     try: return json.loads(STATE.read_text())
     except (OSError, ValueError): return {}
+
+
+def active():
+    """The character that is on, if it is one of ours."""
+    a = load().get("active"); return a if a in KITS else None
 
 
 def save(st):
@@ -196,7 +202,7 @@ def our_files(k):
 
 
 def installed():
-    """Kits with anything on this machine, including ones installed by the older, separate doom-ubuntu / stark-ubuntu repos."""
+    """Kits with anything on this machine, including ones installed by an older version of this repo."""
     st, out = load(), []
     for k, T in KITS.items():
         data = SHARE / k
@@ -354,7 +360,7 @@ def restore_extensions(o, keep_bmw):
         ext_set(u, False)
         if was == "absent" and u == BMW: sh("gnome-extensions", "uninstall", u); rm(SHARE / "gnome-shell/extensions" / u)
     for e in ("5", "6"):
-        for n in ("portal", "hexagon"):
+        for n in KDE_FX:
             d, rc = SHARE / f"kwin/effects/kwin{e}_effect_{n}", CFG / "kwinrc"; t = read(rc)
             if d.exists() and t: write(rc, re.sub(rf"\[Effect-{d.name}\]\n(?:[^\[\n][^\n]*\n)*\n?", "", t))
             rm(d)
@@ -507,7 +513,7 @@ def delete_files(k, keep):
 
 
 def drop_old_copies():
-    """The older kits left <file>.pre-doom, .before-rollback ... next to your files. They're in the safety copy now."""
+    """The older kits left <file>.pre-interstellar, .before-rollback ... next to your files. They're in the safety copy now."""
     spots = [str(HOME / f) for f in (".zshrc", ".bashrc", ".p10k.zsh", ".vimrc", ".tmux.conf", ".icons/default/index.theme")] + [str(CFG / "gtk-4.0/gtk.css")]
     spots += [str(v[0]) for v in app_files().values()]
     for s in spots:
@@ -555,7 +561,6 @@ def remove():
     st = load()
     if gdm_kits(): st["original"], st["active"] = st.get("original"), None; save(st)
     else: rm(STATE); rm(BASE / "original-avatar")
-    rm(HOME / ".local/bin/avengers") if (HOME / ".local/bin/avengers").is_symlink() else None
     print("Removed. Log out and back in once." if not left else "Removed, except:\n  " + "\n  ".join(left))
     say(f"safety copies stay in {BASE}/backup (delete the folder when you're happy)")
     return 1 if left else 0
@@ -581,10 +586,10 @@ def leftovers(active):
 
 
 def status():
-    st = load(); a = st.get("active"); was = installed()
+    st = load(); a = active(); was = installed()
     print(f"character: {KITS[a] if a else 'none'}")
     if a: print("parts:     " + st.get("parts", "").replace(",", ", "))
-    if not a and was: print("found:     " + ", ".join(KITS[k] for k in was) + " (installed by the older separate kits)")
+    if not a and was: print("found:     " + ", ".join(KITS[k] for k in was) + " (installed by an older version)")
     left = leftovers(a) if a else []
     print("leftovers: " + ("none" if not left else "\n  " + "\n  ".join(left)))
 
@@ -600,7 +605,7 @@ if __name__ == "__main__":
     elif c == "terminals" and len(a) == 5: terminals(*a)
     elif c == "finish" and len(a) == 2 and a[0] in KITS: finish(*a)
     elif c == "saved": st = load(); print(st.get("parts", "") if st.get("active") == a[0] else "")
-    elif c == "active": print(load().get("active") or (installed() + [""])[0])
+    elif c == "active": print(active() or (installed() + [""])[0])
     elif c == "status": status()
     elif c == "remove": sys.exit(remove())
     elif c == "detect": sys.exit(subprocess.run(["bash", "-c", '. "$1"; print_detected', "_", str(Path(__file__).resolve().parent / "lib.sh")]).returncode)

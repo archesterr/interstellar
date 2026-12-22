@@ -117,6 +117,6 @@ motion_doctor() {   # $1: how to install it again
   t "not on GNOME's disabled list"     "! gsettings get org.gnome.shell disabled-extensions | grep -q $BMW" "python3 $K ext-on $BMW"
   t "switched on in your settings"     "gsettings get org.gnome.shell enabled-extensions | grep -q $BMW"    "python3 $K ext-on $BMW"
   t "extensions are allowed at all"    "! gsettings get org.gnome.shell disable-user-extensions | grep -q true" "gsettings set org.gnome.shell disable-user-extensions false"
-  t "a character's effect is chosen"   "ls '${XDG_CONFIG_HOME:-$HOME/.config}/burn-my-windows/profiles' | grep -qE '^(doom|stark|interstellar)[.]conf'" "$1"
+  t "a character's effect is chosen"   "ls '${XDG_CONFIG_HOME:-$HOME/.config}/burn-my-windows/profiles' | grep -qE '^interstellar[.]conf'" "$1"
   t "running in this session"          "motion_on" "log out and back in once (GNOME loads new extensions only at login)"
 }
