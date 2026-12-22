@@ -1,8 +1,0 @@
-[Sound Theme]
-Name=Interstellar
-Comment=Organ swells, ticks and docking clunks (original, synthesized)
-Inherits=Yaru,freedesktop
-Directories=stereo
-
-[stereo]
-OutputProfile=stereo
