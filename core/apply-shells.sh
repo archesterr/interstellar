@@ -1,13 +1,12 @@
 #!/usr/bin/env bash
-# Interstellar in bash, zsh and fish: the `interstellar` command, banner, reactions and colors. Each rc file is backed up once
-# (<file>.pre-interstellar) and checked after the edit; anything that breaks is put back.
+# Interstellar in bash, zsh and fish: the `interstellar` command, banner, reactions and colors. Each rc file is checked
+# after the edit; anything that breaks is put back.
 set -euo pipefail
 trap 'echo "!! FAILED at apply-shells.sh line $LINENO: $BASH_COMMAND" >&2' ERR
 cd "$(dirname "$0")"
 . ../lib.sh
 INTERSTELLAR="$HOME/.local/share/interstellar"; CFG="${XDG_CONFIG_HOME:-$HOME/.config}"
 mkdir -p "$INTERSTELLAR" "$HOME/.local/bin"
-bak() { [ -f "$1" ] && [ ! -f "$1.pre-interstellar" ] && cp "$1" "$1.pre-interstellar" || true; }
 
 # the command itself: one program for every shell (also usable from ksh, dash, nushell ... via ~/.local/bin)
 cp -f interstellar interstellar-env.sh interstellar.bash interstellar.zsh interstellar-doctor.sh "$INTERSTELLAR/"; chmod +x "$INTERSTELLAR/interstellar" "$INTERSTELLAR/interstellar-doctor.sh"
@@ -24,14 +23,9 @@ safe_edit() {
   rm -f "$snap"
 }
 
-# One character at a time: our own lines come back if the other kit paused them, the other kit's lines are paused.
-OTHERS="doom stark"   # the other character kits
-for f in "$HOME/.zshrc" "$HOME/.bashrc"; do [ -f "$f" ] && sed -i -E "s/^# paused by [a-z]+(-ubuntu)?: //" "$f"; done
-rm -f "$CFG/fish/conf.d/interstellar.fish.paused"
-
 if want zsh && has zsh; then
   Z="$HOME/.zshrc"; LINE='[[ -r ~/.local/share/interstellar/interstellar.zsh ]] && source ~/.local/share/interstellar/interstellar.zsh'
-  touch "$Z"; bak "$Z"
+  touch "$Z"
   zedit() {
     # drop older Interstellar banner lines, then put ours FIRST: above Powerlevel10k's instant prompt, which would swallow it
     sed -i -e '\|interstellar-banner.zsh|d' -e '\|interstellar-magic.zsh|d' -e '\|^[^#].*\.local/share/interstellar/interstellar\.zsh|d' "$Z"
@@ -43,7 +37,7 @@ fi
 
 if want bash && has bash; then
   RC="$HOME/.bashrc"; LINE='[ -r ~/.local/share/interstellar/interstellar.bash ] && . ~/.local/share/interstellar/interstellar.bash'
-  touch "$RC"; bak "$RC"
+  touch "$RC"
   bedit() { grep -qxF "$LINE" "$RC" || printf '\n%s\n' "$LINE" >> "$RC"; }
   safe_edit "$RC" "bash -n" bedit
   echo "  ✓ bash  (~/.bashrc, last line; your own prompt is kept unless it's Ubuntu's default)"
@@ -55,12 +49,4 @@ if want fish && has fish; then
   echo "  ✓ fish  (~/.config/fish/conf.d/interstellar.fish)"
 fi
 
-for OTHER in $OTHERS; do
-  for f in "$HOME/.zshrc" "$HOME/.bashrc"; do
-    if [ -f "$f" ] && grep -q "^[^#].*\.local/share/$OTHER/" "$f"; then
-      sed -i -E "s|^([^#].*\.local/share/$OTHER/.*)$|# paused by interstellar: \1|" "$f"; echo "  (paused $OTHER's lines in $f - one character per terminal)"
-    fi
-  done
-  [ -f "$CFG/fish/conf.d/$OTHER.fish" ] && mv -f "$CFG/fish/conf.d/$OTHER.fish" "$CFG/fish/conf.d/$OTHER.fish.paused" && echo "  (paused $OTHER in fish)"
-done
 echo "  Open a new terminal. Try: tars gargantua · tars endurance · tars tesseract · tars miller · tars say Hello"

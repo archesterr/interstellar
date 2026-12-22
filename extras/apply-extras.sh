@@ -46,8 +46,8 @@ for base in "$HOME/snap/firefox/common/.mozilla/firefox" "$HOME/.mozilla/firefox
     [ -d "$dir" ] || continue
     found=1
     mkdir -p "$dir/chrome"
-    for f in userChrome.css userContent.css; do   # keep a pre-Interstellar copy of your own CSS (once)
-      [ -f "$dir/chrome/$f" ] && [ ! -f "$dir/chrome/$f.pre-interstellar" ] && ! grep -qi interstellar "$dir/chrome/$f" && cp "$dir/chrome/$f" "$dir/chrome/$f.pre-interstellar" || true
+    for f in userChrome.css userContent.css; do   # your own CSS is set aside and comes back later
+      [ -f "$dir/chrome/$f" ] && [ ! -f "$dir/chrome/$f.yours" ] && ! grep -q INTERSTELLAR-THEME "$dir/chrome/$f" && cp "$dir/chrome/$f" "$dir/chrome/$f.yours" || true
     done
     cp -f firefox-userChrome.css "$dir/chrome/userChrome.css"
     cp -f firefox-userContent.css "$dir/chrome/userContent.css"

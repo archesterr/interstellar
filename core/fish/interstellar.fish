@@ -1,8 +1,8 @@
 # Interstellar for fish. Installed as ~/.config/fish/conf.d/interstellar.fish
 # Off: `tars off` (reactions) / `tars anim off` (opening animation) / set -U INTERSTELLAR_BANNER 0 (no banner).
 status is-interactive; or exit
-function interstellar; ~/.local/share/interstellar/interstellar $argv; end
-function tars; ~/.local/share/interstellar/interstellar $argv; end
+function interstellar; test -x ~/.local/share/interstellar/interstellar; or return 0; ~/.local/share/interstellar/interstellar $argv; end
+function tars; test -x ~/.local/share/interstellar/interstellar; or return 0; ~/.local/share/interstellar/interstellar $argv; end
 function __interstellar_on; test -z "$INTERSTELLAR_OFF"; and not test -e (set -q XDG_CONFIG_HOME; and echo $XDG_CONFIG_HOME; or echo ~/.config)/interstellar/off; end
 
 # colors: ls, grep, man/less, fzf, sudo, and fish's own syntax colors (this session only, your saved ones stay)

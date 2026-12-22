@@ -107,6 +107,5 @@ if want p10k; then
 echo "> Powerlevel10k colors"
 cp p10k-interstellar.zsh "$DEST/"
 ZSH_LINE='[[ -f ~/.local/share/interstellar/p10k-interstellar.zsh ]] && source ~/.local/share/interstellar/p10k-interstellar.zsh'
-[ -f "$HOME/.zshrc" ] && [ ! -f "$HOME/.zshrc.pre-interstellar" ] && cp "$HOME/.zshrc" "$HOME/.zshrc.pre-interstellar" || true   # true original, before any Interstellar line
 grep -qxF "$ZSH_LINE" "$HOME/.zshrc" 2>/dev/null || echo "$ZSH_LINE" >> "$HOME/.zshrc"
 fi

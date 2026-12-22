@@ -97,10 +97,6 @@ def gset(schema, key, val):
 
 
 def set_wall(path):
-    cur = sh("gsettings", "get", "org.gnome.desktop.background", "picture-uri").stdout.strip()
-    ST.mkdir(parents=True, exist_ok=True)
-    if not (ST / "wallpaper.prev").exists() and cur and "/.local/share/interstellar/" not in cur:
-        (ST / "wallpaper.prev").write_text(cur + "\n")          # rollback target
     uri = f"'file://{path}'"
     for k in ("picture-uri", "picture-uri-dark"):
         gset("org.gnome.desktop.background", k, uri)
@@ -109,7 +105,15 @@ def set_wall(path):
     gset("org.gnome.desktop.screensaver", "picture-options", "'spanned'")
 
 
+def other_character():
+    """True when a different character took over since: then this program has nothing to change any more."""
+    try: return json.loads((HOME / ".local/share/character-kit/state.json").read_text()).get("active") not in (None, "interstellar")
+    except (OSError, ValueError): return False
+
+
 def rotate():
+    if other_character():
+        timer_off(); sys.exit("another character is on - wallpaper left alone")
     mons = monitors(); x0, y0, W, H = canvas(mons); files = pool()
     if not files:
         sys.exit("no wallpapers yet - run: tars wallpaper fetch")

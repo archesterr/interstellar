@@ -1,118 +1,122 @@
 #!/usr/bin/env bash
-# Installs Interstellar: you pick the parts (a menu), then it audits the result.  Run WITHOUT sudo: ./apply-everything.sh
-#   ./apply-everything.sh                 menu (your last choice is pre-selected)
-#   ./apply-everything.sh --yes           no menu: last choice, or everything that fits your machine
-#   ./apply-everything.sh --all           no menu: every part
-#   ./apply-everything.sh --only zsh,fish,k9s      ./apply-everything.sh --skip gdm,vscode
-#   ./apply-everything.sh --list          show the parts
-# Undo anything, any time:  ~/.local/share/interstellar/rollback/interstellar-rollback.sh help
+# Interstellar: looks at what your machine has, you pick the parts, it installs. Run WITHOUT sudo.
+#   ./apply-everything.sh                 menus
+#   ./apply-everything.sh --yes          no menus: your last choice, or everything found on this machine
+#   ./apply-everything.sh --only zsh,fish        ./apply-everything.sh --skip gdm,vscode
+#   ./apply-everything.sh --detect        what was found on this machine
+#   ./apply-everything.sh --status        which character is on, and any leftovers of another one
+#   ./apply-everything.sh --remove        take the character off, back to your own desktop
+# Every run first takes the installed character off completely, then installs exactly what you picked.
 set -euo pipefail
-cd "$(dirname "$0")"
+cd "$(dirname "$(readlink -f "$0")")"
+ROOT=$PWD
 . ./lib.sh
 if [ "$(id -u)" = 0 ]; then
   echo "Don't run this with sudo - your theme settings would go to root's account instead of yours."
   echo "Run: ./apply-everything.sh   (it asks for your password only for the login screen)"
   exit 1
 fi
+kit() { python3 "$ROOT/kit.py" "$@"; }
 
-SAVED="${XDG_CONFIG_HOME:-$HOME/.config}/interstellar/components"
-mode=menu; only=; skip=
+# the characters in this repo: characters/*, or the repo itself when it holds just one
+if [ -d characters ]; then CHARS=$(ls characters); else CHARS=$(basename core/*-env.sh -env.sh); fi
+dir_of() { if [ -d "$ROOT/characters/$1" ]; then echo "$ROOT/characters/$1"; else echo "$ROOT"; fi; }
+about() { case $1 in doom) echo "Doctor Doom: emerald, jade and dark iron";; stark) echo "Tony Stark: hot-rod red, gold and arc blue, with J.A.R.V.I.S.";; interstellar) echo "Interstellar: amber, ice and deep space, with TARS";; esac; }
+
+char=; mode=menu; only=; skip=; remove=0
 while [ $# -gt 0 ]; do case $1 in
-  --yes|-y) mode=yes;; --all) mode=all;; --menu) mode=menu;;
-  --only) only=$2; mode=only; shift;; --only=*) only=${1#*=}; mode=only;;
-  --skip) skip=$2; shift;; --skip=*) skip=${1#*=};;
-  --list) printf '%s\n' "$INTERSTELLAR_COMPONENTS" | awk -F'|' 'NF>3{printf "  %-11s %-9s %s\n",$1,$2,$3}'; exit 0;;
-  -h|--help) sed -n 2,8p "$0"; exit 0;;
-  *) echo "unknown option: $1 (try --help)"; exit 1;; esac; shift; done
+  --yes|-y|--all) mode=yes;; --menu) mode=menu;;
+  --only) only=${2:?--only needs a list}; mode=only; shift;; --only=*) only=${1#*=}; mode=only;;
+  --skip) skip=${2:?--skip needs a list}; shift;; --skip=*) skip=${1#*=};;
+  --remove|remove) remove=1;; --status|status) kit status; exit 0;; --detect|--list|detect) print_detected; exit 0;;
+  -h|--help) sed -n '2,9s/^# \{0,1\}//p' "$0"; exit 0;;
+  *) if echo "$CHARS" | grep -qx -- "$1"; then char=$1; else echo "unknown option: $1 (try --help)"; exit 1; fi;; esac; shift; done
+[ "$remove" = 0 ] || { kit remove; exit $?; }
 
-defaults=$( { [ -s "$SAVED" ] && tr ',' '\n' < "$SAVED"; } || interstellar_defaults )
-case $mode in
-  all)  sel=$(interstellar_ids) ;;
-  only) sel=$(echo "$only" | tr ',' '\n') ;;
-  yes)  sel=$defaults ;;
-  menu)
-    if [ ! -t 0 ]; then sel=$defaults
-    elif has whiptail; then
-      args=()
-      while IFS='|' read -r id g d c; do
-        [ -n "$id" ] || continue
-        echo "$defaults" | grep -qx "$id" && on=ON || on=OFF
-        args+=("$id" "$(printf '%-9s %s' "$g" "$d")" "$on")
-      done <<< "$INTERSTELLAR_COMPONENTS"
-      sel=$(whiptail --title "Interstellar for Ubuntu" --separate-output --checklist \
-        "Choose what Interstellar takes over (space = toggle, enter = install).\nPre-selected: what fits your machine, or your last choice." \
-        30 96 22 "${args[@]}" 3>&1 1>&2 2>&3) || { echo "Cancelled - nothing changed."; exit 0; }
-    else
-      sel=$defaults
-      while :; do
-        i=0; echo; echo "Choose what to install (number = toggle, enter = install, q = quit):"
-        while IFS='|' read -r id g d c; do
-          [ -n "$id" ] || continue; i=$((i+1)); echo "$sel" | grep -qx "$id" && m='[x]' || m='[ ]'
-          printf '  %2d %s %-11s %s\n' "$i" "$m" "$id" "$d"
-        done <<< "$INTERSTELLAR_COMPONENTS"
-        read -rp "> " a; [ -z "$a" ] && break; [ "$a" = q ] && { echo "Cancelled."; exit 0; }
-        for n in $a; do
-          id=$(interstellar_ids | sed -n "${n}p"); [ -n "$id" ] || continue
-          if echo "$sel" | grep -qx "$id"; then sel=$(echo "$sel" | grep -vx "$id"); else sel=$(printf '%s\n%s' "$sel" "$id"); fi
-        done
-      done
-    fi ;;
-esac
-[ "${INTERSTELLAR_SKIP_GDM:-0}" = 1 ] && skip="$skip,gdm"
-for s in $(echo "$skip" | tr ',' ' '); do sel=$(echo "$sel" | grep -vx "$s" || true); done
-bad=$(echo "$sel" | grep -vxF "$(interstellar_ids)" | grep . || true)
-[ -z "$bad" ] || { echo "unknown part(s): $bad   (see --list)"; exit 1; }
-export INTERSTELLAR_SELECTED=$(echo "$sel" | grep . | paste -sd, -)
-[ -n "$INTERSTELLAR_SELECTED" ] || { echo "Nothing selected - nothing changed."; exit 0; }
-mkdir -p "$(dirname "$SAVED")"
-prev=$( { [ -f "$SAVED" ] && tr ',' '\n' < "$SAVED"; } || true)
-if [ "$mode" = only ]; then   # adding a part doesn't forget the rest of your choice
-  printf '%s\n%s\n' "$prev" "$sel" | grep . | sort -u | paste -sd, - > "$SAVED"
-else
-  echo "$INTERSTELLAR_SELECTED" > "$SAVED"
-  dropped=$(echo "$prev" | grep . | grep -vxF "$sel" || true)
-  [ -z "$dropped" ] || echo "Unchecked since last time: ${dropped//$'\n'/, } - they stay installed. Remove one with ~/.local/share/interstellar/rollback/interstellar-rollback.sh (see: help)"
-fi
-echo "This machine: $(sys_info)"
-if ! gnome_ok; then
-  d=$(printf '%s\n' "$INTERSTELLAR_COMPONENTS" | awk -F'|' 'NF>3 && $2=="Desktop"{print $1}')
-  if [ -n "$(echo "$sel" | grep -xF "$d" || true)" ]; then
-    echo "  GNOME 42 or newer not found: the desktop parts (wallpaper, theme, icons, login screen...) are skipped; terminal and app parts still install."
-    sel=$(echo "$sel" | grep -vxF "$d" || true); export INTERSTELLAR_SELECTED=$(echo "$sel" | grep . | paste -sd, -)
-    [ -n "$INTERSTELLAR_SELECTED" ] || { echo "Nothing left to install."; exit 0; }
+active=$(kit active)
+[ "$(echo "$CHARS" | wc -l)" = 1 ] && char=$CHARS
+tty=0; [ -t 0 ] && [ -t 1 ] && tty=1
+
+# --- 1. which character ---
+if [ -z "$char" ]; then
+  [ "$tty" = 1 ] || { echo "Which character? ./apply-everything.sh $(echo $CHARS | tr ' ' '|') [--yes]"; exit 1; }
+  if has whiptail; then
+    items=(); for c in $CHARS; do on=; if [ "$c" = "$active" ]; then on='  (on now)'; fi; items+=("$c" "$(about "$c")$on"); done
+    [ -z "$active" ] || items+=(remove "Take $active off, back to your own desktop")
+    char=$(whiptail --title "Interstellar" --notags --default-item "${active:-$(echo "$CHARS" | head -1)}" --menu \
+      "Choose your character. The other one is removed completely first." 14 84 4 "${items[@]}" 3>&1 1>&2 2>&3) || { echo "Cancelled - nothing changed."; exit 0; }
+  else
+    echo "Choose your character:"; for c in $CHARS; do echo "  $c - $(about "$c")"; done; [ -z "$active" ] || echo "  remove - take $active off"
+    read -rp "> " char; echo "$CHARS" | grep -qx -- "$char" || [ "$char" = remove ] || { echo "Cancelled - nothing changed."; exit 0; }
   fi
+  [ "$char" != remove ] || { kit remove; exit $?; }
 fi
-echo "Installing: ${INTERSTELLAR_SELECTED//,/, }"
+T=${char^}; KIT=$(dir_of "$char")
 
-chmod 644 core/interstellar-wallpaper-3840x1080.jpg 2>/dev/null || true
-chmod u+w "$HOME/.local/share/interstellar/"* 2>/dev/null || true
-INTERSTELLAR="$HOME/.local/share/interstellar"; mkdir -p "$INTERSTELLAR/rollback"
+# --- 2. what this machine has, and what to install of it ---
+found=$(kit_found); print_detected "$found"
+last=$(kit saved "$char" | tr ',' '\n')
+if [ -n "$last" ]; then defaults=$(echo "$last" | grep -xF "$found" || true); else defaults=$found; fi
+sel=$defaults
+if [ "$mode" = only ]; then sel=$(echo "$only" | tr ',' '\n')
+elif [ "$mode" = menu ] && [ "$tty" = 1 ] && has whiptail; then
+  args=()
+  for id in $found; do
+    echo "$defaults" | grep -qx "$id" && on=ON || on=OFF
+    args+=("$id" "$(printf '%-9s %s' "$(kit_field "$id" 2)" "$(kit_field "$id" 3)")" "$on")
+  done
+  n=$(echo "$found" | wc -l); [ "$n" -le 20 ] || n=20
+  sel=$(whiptail --title "$T" --separate-output --checklist \
+    "Only what was found on this machine is listed.\nspace = on/off, enter = install. What you leave off is removed if it was on." \
+    $((n + 9)) 92 "$n" "${args[@]}" 3>&1 1>&2 2>&3) || { echo "Cancelled - nothing changed."; exit 0; }
+elif [ "$mode" = menu ] && [ "$tty" = 1 ]; then
+  while :; do
+    i=0; echo; echo "Found on this machine (number = on/off, enter = install, q = quit):"
+    for id in $found; do i=$((i+1)); echo "$sel" | grep -qx "$id" && m='[x]' || m='[ ]'; printf '  %2d %s %-11s %s\n' "$i" "$m" "$id" "$(kit_field "$id" 3)"; done
+    read -rp "> " a; [ -n "$a" ] || break; [ "$a" != q ] || { echo "Cancelled - nothing changed."; exit 0; }
+    for k in $a; do
+      case $k in *[!0-9]*) continue;; esac
+      id=$(echo "$found" | sed -n "${k}p"); [ -n "$id" ] || continue
+      if echo "$sel" | grep -qx "$id"; then sel=$(echo "$sel" | grep -vx "$id" || true); else sel=$(printf '%s\n%s' "$sel" "$id"); fi
+    done
+  done
+fi
+for s in $(echo "$skip" | tr ',' ' '); do
+  kit_ids | grep -qx -- "$s" || { echo "unknown part: $s"; exit 1; }
+  sel=$(echo "$sel" | grep -vx -- "$s" || true)
+done
+bad=$(echo "$sel" | grep . | grep -vxF "$(kit_ids)" || true); [ -z "$bad" ] || { echo "unknown part(s): $bad   (the parts: $(kit_ids | paste -sd, -))"; exit 1; }
+gone=$(echo "$sel" | grep . | grep -vxF "$found" || true); [ -z "$gone" ] || echo "Not on this machine, skipped: $(echo $gone)"
+sel=$(echo "$sel" | grep . | grep -xF "$found" || true)
+[ -n "$sel" ] || { echo "Nothing selected - nothing changed. (To take the character off: ./apply-everything.sh --remove)"; exit 0; }
+export KIT_PARTS=$(echo "$sel" | paste -sd, -)
 any() { for x in "$@"; do want "$x" && return 0; done; return 1; }
+step() { echo; echo "════ $* ════"; }
 
-echo; echo "════ Restore point + rollback tools ════"
-bash rollback/interstellar-snapshot.sh || echo "  (no restore point taken - continuing)"
-cp -f lib.sh rollback/interstellar-rollback.sh rollback/interstellar-snapshot.sh rollback/ROLLBACK.md ubuntu/undo-ubuntu-theme.sh gdm/undo-gdm.sh icons-cursor/undo-icons-cursor.sh "$INTERSTELLAR/rollback/"
-echo "  ✓ rollback tools: $INTERSTELLAR/rollback/interstellar-rollback.sh"
-
-if any wallpaper avatar desktop terminal tmux p10k; then echo; echo "════ Desktop basics, terminal colors ════"; bash core/apply-interstellar.sh; fi
-if any bash zsh fish; then echo; echo "════ Interstellar in your shells ════"; bash core/apply-shells.sh; fi
-if any fastfetch btop vim bat k9s vscode desktop chrome p10k; then echo; echo "════ Terminal apps ════"; bash core/apply-interstellar-apps.sh; fi
-if want desktop; then echo; echo "════ Ubuntu theme (windows, top bar, GNOME apps) ════"; bash ubuntu/apply-ubuntu-theme.sh; fi
-if any dock texteditor firefox; then echo; echo "════ Dock, Text Editor, Firefox ════"; bash extras/apply-extras.sh; fi
-if any icons cursor; then echo; echo "════ Icons and mouse cursor ════"; bash icons-cursor/apply-icons-cursor.sh; fi
+# --- 3. everything of the last character goes away, then this one goes on ---
+step "Clean start"
+SH="$HOME/.local/share/character-kit"; mkdir -p "$SH" "$HOME/.local/bin"
+cp -f kit.py lib.sh undo-gdm.sh "$SH/"
+kit begin "$char" "$KIT_PARTS"
+echo; echo "Installing $T: ${KIT_PARTS//,/, }"
+cd "$KIT"
+if any wallpaper avatar desktop terminal tmux p10k; then step "Desktop basics, terminal colors"; bash "core/apply-$char.sh"; fi
+if any bash zsh fish; then step "$T in your shells"; bash core/apply-shells.sh; fi
+if any fastfetch btop vim bat k9s vscode desktop chrome p10k; then step "Terminal apps"; bash "core/apply-$char-apps.sh"; fi
+if want desktop; then step "Ubuntu theme (windows, top bar, GNOME apps)"; bash ubuntu/apply-ubuntu-theme.sh; fi
+if any dock texteditor firefox; then step "Dock, Text Editor, Firefox"; bash extras/apply-extras.sh; fi
+if any icons cursor; then step "Icons and mouse cursor"; bash icons-cursor/apply-icons-cursor.sh; fi
 if any sounds wallpapers effects; then
-  echo; echo "════ Sounds, wallpapers, window effects ════"
+  step "Sounds, wallpapers, window effects"
   if want sounds; then bash desktop/apply-sounds.sh || echo "  sounds skipped"; fi
-  # random Interstellar wallpapers fitted to your screens; if none can be downloaded, the breathing amber wallpaper instead
+  # if no wallpaper can be downloaded, the generated one that slowly breathes instead
   if want wallpapers; then bash desktop/apply-wallpapers.sh || bash desktop/apply-wallpaper-anim.sh || echo "  wallpaper step skipped"; fi
   if want effects; then bash desktop/apply-windows.sh || echo "  window effects skipped"; fi
 fi
-if want appfiles; then echo; echo "════ Telegram / Obsidian theme files ════"; bash apps/apply-apps.sh || true; fi
-if want gdm; then
-  echo; echo "════ Login screen (asks for your password) ════"
-  sudo bash gdm/apply-gdm.sh || echo "  login screen not changed"
-fi
+if want appfiles; then step "Telegram / Obsidian theme files"; bash apps/apply-apps.sh || true; fi
+if want gdm; then step "Login screen (asks for your password)"; sudo bash gdm/apply-gdm.sh || echo "  login screen not changed"; fi
+kit finish "$char" "$KIT_PARTS"
 
-echo; echo "════ AUDIT ════"; bash interstellar-audit.sh
+step "Check"; bash "$char-audit.sh"; kit status | grep -A20 leftovers
 echo; echo "Log out and back in once so the top bar, dock, cursor, window effects and login screen all switch over."
-echo "Change your choice any time: ./apply-everything.sh   Undo: ~/.local/share/interstellar/rollback/interstellar-rollback.sh help"
+echo "Change your choice any time: ./apply-everything.sh   Take it off: ./apply-everything.sh --remove"

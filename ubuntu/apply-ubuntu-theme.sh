@@ -25,7 +25,6 @@ gsettings set org.gnome.desktop.interface gtk-theme 'Interstellar'
 echo "> New GNOME apps (Files, Settings, Text Editor...)"
 CSS="$HOME/.config/gtk-4.0/gtk.css"
 mkdir -p "$(dirname "$CSS")"; touch "$CSS"
-[ -f "$CSS.pre-interstellar" ] || cp "$CSS" "$CSS.pre-interstellar"
 sed -i '/INTERSTELLAR-THEME-START/,/INTERSTELLAR-THEME-END/d' "$CSS"   # drop an older Interstellar block, keep your own CSS
 cat libadwaita-interstellar.css >> "$CSS"
 
@@ -40,4 +39,3 @@ fi
 echo
 echo "Done. Close and reopen apps to see the new colors."
 echo "If the top bar didn't change: log out and back in."
-echo "To undo everything: ./undo-ubuntu-theme.sh"

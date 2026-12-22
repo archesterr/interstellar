@@ -19,7 +19,7 @@ An amber, ice and deep-space themed desktop for **Ubuntu 22.04 – 26.04 (GNOME 
 | Terminal | GNOME Terminal / Ptyxis palette, Powerlevel10k colors, tmux, fastfetch config |
 | Apps | btop, vim, bat, k9s, VS Code, Firefox, Chrome (one manual step), GNOME Text Editor, Telegram and Obsidian theme files |
 | Extras | Window effects: windows open and close through an amber wormhole or an ice-blue energy swell (on Wayland, log out and back in once after installing; installs [Burn My Windows](https://extensions.gnome.org/extension/4679/burn-my-windows/)) |
-| Safety | A restore point before every run, per-part rollback, a full rollback and a `--dry-run` (see `ROLLBACK.md`) |
+| Safety | Your own settings are remembered before the first install and come back with `--remove` (see `ROLLBACK.md`) |
 
 ## Which Ubuntu?
 
@@ -35,20 +35,21 @@ cd interstellar
 ./apply-everything.sh        # run as yourself, NOT with sudo
 ```
 
-A menu lets you pick what Interstellar takes over. What fits your machine is pre-selected (a tool you don't have is unchecked), and next time your last choice is. Without the menu:
+The menu lists only the apps and tools found on your machine; your last choice is pre-selected. Without the menu:
 
 ```bash
-./apply-everything.sh --yes                # last choice, or what fits your machine
-./apply-everything.sh --all                # everything
-./apply-everything.sh --only zsh,fish,k9s  # just these (adds to your choice)
+./apply-everything.sh --yes                # last choice, or everything found on this machine
+./apply-everything.sh --only zsh,fish,k9s  # exactly these
 ./apply-everything.sh --skip gdm,vscode    # all but these
-./apply-everything.sh --list               # the parts
+./apply-everything.sh --detect             # what was found on this machine
+./apply-everything.sh --status             # what is on, and any leftovers of another character
+./apply-everything.sh --remove             # everything off, back to your own desktop
 ```
 
 - Parts: `wallpaper wallpapers avatar desktop icons cursor sounds effects dock gdm terminal bash zsh fish p10k tmux fastfetch btop vim bat k9s vscode texteditor firefox chrome appfiles`.
-- Unchecking a part later doesn't remove it; use the rollback below.
+- What you untick is removed the next time you run it.
 - Log out and back in once so the top bar, dock, cursor, window effects and login screen switch over.
-- Also using [doom-ubuntu](https://github.com/archesterr/doom-ubuntu) or [stark-ubuntu](https://github.com/archesterr/stark-ubuntu)? Only one character runs in your terminal at a time: installing one pauses the others' shell lines, and its rollback brings them back. The desktop theme is whichever you applied last.
+- Also using [avengersdoomsday](https://github.com/archesterr/avengersdoomsday) (Doom, Stark)? One character is on at a time: installing one takes the other off completely, including wallpapers and timers.
 
 ## The tars command
 
@@ -112,16 +113,9 @@ Put `wallpaper.jpg` or `avatar.png` in `art/` before installing. See [`art/READM
 
 Run `tars doctor` (or `bash ~/.local/share/interstellar/interstellar-doctor.sh`): it checks the banner, the `tars` command in each shell, the cursor, the window effects and the wallpaper, and prints the fix for each problem.
 
-## Rollback
+## Remove
 
-```bash
-~/.local/share/interstellar/rollback/interstellar-rollback.sh status
-~/.local/share/interstellar/rollback/interstellar-rollback.sh all --dry-run   # preview
-~/.local/share/interstellar/rollback/interstellar-rollback.sh all             # undo everything
-~/.local/share/interstellar/rollback/interstellar-rollback.sh icons-cursor    # or one part
-```
-
-Modules: `magic` (tars command + bash/zsh/fish), `sounds windows wallpapers wallpaper-anim apps icons-cursor extras ubuntu-theme terminal gdm`. If the desktop or login screen ever looks wrong, [`ROLLBACK.md`](ROLLBACK.md) has recovery steps that work from a text console.
+`./apply-everything.sh --remove` (or `python3 ~/.local/share/character-kit/kit.py remove`) takes everything off and puts your own settings back. Emergency steps for a text console: [`ROLLBACK.md`](ROLLBACK.md).
 
 ## Rebuilding and retuning
 

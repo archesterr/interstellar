@@ -6,5 +6,5 @@ export LESS_TERMCAP_mb="$(printf '\033[1;38;2;238;174;64m')" LESS_TERMCAP_md="$(
 export LESS_TERMCAP_so="$(printf '\033[38;2;8;9;12;48;2;235;129;23m')" LESS_TERMCAP_se="$(printf '\033[0m')"
 export LESS_TERMCAP_us="$(printf '\033[4;38;2;231;202;152m')" LESS_TERMCAP_ue="$(printf '\033[0m')"
 case "${FZF_DEFAULT_OPTS:-}" in *eeae40*) ;; *) export FZF_DEFAULT_OPTS="${FZF_DEFAULT_OPTS:-} --color=bg:-1,fg:#c5cad0,hl:#eeae40,fg+:#edd7b0,bg+:#883111,hl+:#f0b54e,info:#eb8117,prompt:#eeae40,pointer:#eeae40,marker:#f0b653,spinner:#ce4919,header:#dc4e1b,border:#a43a14" ;; esac
-interstellar() { "$HOME/.local/share/interstellar/interstellar" "$@"; }
-tars() { "$HOME/.local/share/interstellar/interstellar" "$@"; }
+interstellar() { [ -x "$HOME/.local/share/interstellar/interstellar" ] || return 0; "$HOME/.local/share/interstellar/interstellar" "$@"; }
+tars() { [ -x "$HOME/.local/share/interstellar/interstellar" ] || return 0; "$HOME/.local/share/interstellar/interstellar" "$@"; }

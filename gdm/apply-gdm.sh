@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Interstellar login screen (GDM). Run with: sudo ./apply-gdm.sh        (sudo ./apply-gdm.sh --build-only FILE: just build, change nothing)
 # Built from the login theme of THIS Ubuntu when it can (so it matches your GNOME version), else the shipped copy.
-# Uses Ubuntu's own switch (update-alternatives), so undo is one command - see undo-gdm.sh.
+# Uses Ubuntu's own switch (update-alternatives), so undo is one command: sudo bash ~/.local/share/character-kit/undo-gdm.sh
 set -euo pipefail
 cd "$(dirname "$0")"
 ROOT=$(cd .. && pwd); KIT=Interstellar; kit=interstellar

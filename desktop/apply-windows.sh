@@ -4,12 +4,11 @@
 set -euo pipefail
 UUID='burn-my-windows@schneegans.github.com'
 EXT="$HOME/.local/share/gnome-shell/extensions/$UUID"
-ST="$HOME/.local/share/interstellar/state"; mkdir -p "$ST"
 PROF="${XDG_CONFIG_HOME:-$HOME/.config}/burn-my-windows/profiles"
 
-# the amber profile (any existing profiles are moved aside, rollback puts them back)
-for f in "$PROF"/*.conf; do                  # any other profile (yours, or the other character kit's) is moved aside
-  [ -f "$f" ] && [ "$(basename "$f")" != interstellar.conf ] && { mkdir -p "$PROF.pre-interstellar"; mv -f "$f" "$PROF.pre-interstellar/"; }
+# the amber profile (profiles of your own are set aside and come back later)
+for f in "$PROF"/*.conf; do
+  [ -f "$f" ] && [ "$(basename "$f")" != interstellar.conf ] && { mkdir -p "$PROF.yours"; mv -f "$f" "$PROF.yours/"; }
 done
 mkdir -p "$PROF"
 cat > "$PROF/interstellar.conf" <<'CONF'
@@ -30,7 +29,7 @@ if [ ! -d "$EXT" ]; then
      && url=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["download_url"])' <<<"$info") \
      && curl -fsSL --max-time 120 -o "$TMP/bmw.zip" "https://extensions.gnome.org$url" \
      && gnome-extensions install --force "$TMP/bmw.zip"; then
-    touch "$ST/windows.installed-by-interstellar"
+    :
   else
     echo "  ✗ couldn't download it. Install it yourself (Extension Manager app, or https://extensions.gnome.org/extension/4679/burn-my-windows/)"
     echo "    The Interstellar effect profile is already in place and will be used as soon as it is installed."; exit 0
@@ -49,6 +48,6 @@ if not isinstance(l, list): l = []
 print(l if u in l else l + [u])
 PY
 )
-  gsettings set org.gnome.shell enabled-extensions "$new"; touch "$ST/windows.enabled-by-interstellar"
+  gsettings set org.gnome.shell enabled-extensions "$new"
 }
 echo "  ✓ window effects: an amber wormhole / an ice-blue energy swell (log out and back in once)"

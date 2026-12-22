@@ -6,13 +6,13 @@ bad() { printf '  \e[38;2;66;81;107m✗ %s\e[0m\n      -> %s\n' "$1" "$2"; }
 t()   { if eval "$2" >/dev/null 2>&1; then ok "$1"; else bad "$1" "$3"; fi; }
 
 echo "━━ THIS MACHINE ━━"
-. "$(dirname "$(readlink -f "$0")")/lib.sh" 2>/dev/null || . "$INTERSTELLAR/rollback/lib.sh" 2>/dev/null
+. "$HOME/.local/share/character-kit/lib.sh" 2>/dev/null
 command -v sys_info >/dev/null && echo "  $(sys_info)"
 
 echo "━━ TERMINAL ━━"
 sh=$(basename "$(getent passwd "$USER" | cut -d: -f7)")
 echo "  your login shell: $sh"
-t "tars command installed"           "[ -x $INTERSTELLAR/interstellar ] && $INTERSTELLAR/interstellar quip"            "run ./apply-everything.sh again (pick your shell in the menu)"
+t "tars command installed"           "[ -x $INTERSTELLAR/interstellar ] && $INTERSTELLAR/interstellar quip"            "./apply-everything.sh"
 t "tars on your PATH (for other shells)" "command -v tars || [ -x $HOME/.local/bin/tars ]" "log out and in once (Ubuntu adds ~/.local/bin to PATH at login)"
 if command -v zsh >/dev/null; then
   t "zsh: Interstellar loads first in ~/.zshrc" "head -1 $Z 2>/dev/null | grep -q interstellar/interstellar.zsh"   "./apply-everything.sh --only zsh"
@@ -26,9 +26,9 @@ t "interstellar not turned off"              "[ ! -f \${XDG_CONFIG_HOME:-$HOME/.
 echo "━━ CURSOR ━━"
 cur=$(gsettings get org.gnome.desktop.interface cursor-theme 2>/dev/null | tr -d "'")
 t "cursor theme set to Interstellar-Cursor (is: ${cur:-?})" "[ \"$cur\" = Interstellar-Cursor ]"            "gsettings set org.gnome.desktop.interface cursor-theme Interstellar-Cursor"
-t "cursor files installed"           "[ -f $ICONS/Interstellar-Cursor/cursors/left_ptr ]"      "run icons-cursor/apply-icons-cursor.sh"
+t "cursor files installed"           "[ -f $ICONS/Interstellar-Cursor/cursors/left_ptr ]"      "./apply-everything.sh"
 t "no other cursor forced by the environment" "[ -z \"\${XCURSOR_THEME:-}\" ] || [ \"\${XCURSOR_THEME:-}\" = Interstellar-Cursor ]" "XCURSOR_THEME=\$XCURSOR_THEME is set in this session: log out and in (the installer wrote ~/.config/environment.d/50-interstellar-cursor.conf)"
-t "GTK settings.ini agree"           "! grep -hs '^gtk-cursor-theme-name=' ~/.config/gtk-3.0/settings.ini ~/.config/gtk-4.0/settings.ini | grep -qv Interstellar-Cursor" "run icons-cursor/apply-icons-cursor.sh"
+t "GTK settings.ini agree"           "! grep -hs '^gtk-cursor-theme-name=' ~/.config/gtk-3.0/settings.ini ~/.config/gtk-4.0/settings.ini | grep -qv Interstellar-Cursor" "./apply-everything.sh"
 echo "  session: ${XDG_SESSION_TYPE:-unknown}. Some apps only pick up a new cursor after you log out and back in."
 
 echo "━━ WINDOW EFFECTS ━━"
@@ -44,3 +44,6 @@ echo "━━ WALLPAPER ━━"
 t "wallpapers downloaded"            "[ -n \"\$(ls -A $INTERSTELLAR/wallpapers 2>/dev/null)\" ]" "tars wallpaper fetch"
 t "rotation timer"                   "systemctl --user is-enabled interstellar-wallpaper.timer" "tars wallpaper on"
 [ -x "$INTERSTELLAR/interstellar-wallpaper" ] && "$INTERSTELLAR/interstellar-wallpaper" status | sed 's/^/  /'
+
+echo "━━ OTHER CHARACTERS ━━"
+python3 "$HOME/.local/share/character-kit/kit.py" status | sed "s/^/  /"

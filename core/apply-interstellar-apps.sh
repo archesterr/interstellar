@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Turns the old TARS/Interstellar app setup into Interstellar. Run from this folder: ./apply-interstellar-apps.sh
-# Every file it edits is first copied to <file>.pre-interstellar (only once).
+# Interstellar colors for terminal apps. Run through apply-everything.sh, which puts your own settings back when you switch or remove.
 set -euo pipefail
 trap 'echo "!! FAILED at apply-interstellar-apps.sh line $LINENO: $BASH_COMMAND" >&2' ERR
 cd "$(dirname "$0")"
@@ -9,7 +8,6 @@ CFG="${XDG_CONFIG_HOME:-$HOME/.config}"
 INTERSTELLAR="$HOME/.local/share/interstellar"
 mkdir -p "$INTERSTELLAR"
 
-bak() { [ -f "$1" ] && [ ! -f "$1.pre-interstellar" ] && cp "$1" "$1.pre-interstellar" || true; }
 
 if want fastfetch; then
 echo "> fastfetch (run: fastfetch -c interstellar)"
@@ -20,7 +18,6 @@ fi
 if want p10k; then
 echo "> Powerlevel10k git colors"
 if [ -f "$HOME/.p10k.zsh" ]; then
-  bak "$HOME/.p10k.zsh"
   # the git formatter hard-codes green/yellow/blue/red (76/178/39/196) - swap to Interstellar greens
   # (also catches the colors an earlier Interstellar version may have written)
   perl -pi -e "s/'%(76F|F\{#86a865\})'/'%F{#f0b54e}'/g; s/'%(178F|F\{#b5c79a\})'/'%F{#e7ca98}'/g; s/'%(39F|F\{#a6adb7\})'/'%F{#f0b653}'/g; s/'%(196F|F\{#9fb88a\})'/'%F{#eeae40}'/g" "$HOME/.p10k.zsh"
@@ -32,7 +29,6 @@ echo "> btop"
 mkdir -p "$CFG/btop/themes"
 cp btop/interstellar.theme "$CFG/btop/themes/"
 if [ -f "$CFG/btop/btop.conf" ]; then
-  bak "$CFG/btop/btop.conf"
   sed -i -E 's|^color_theme = .*|color_theme = "interstellar"|' "$CFG/btop/btop.conf"
 else
   echo 'color_theme = "interstellar"' > "$CFG/btop/btop.conf"
@@ -43,7 +39,7 @@ if want vim && has vim; then
 echo "> vim"
 mkdir -p "$HOME/.vim/colors"
 cp vim/interstellar.vim "$HOME/.vim/colors/"
-touch "$HOME/.vimrc"; bak "$HOME/.vimrc"
+touch "$HOME/.vimrc"
 if grep -qE '^\s*colorscheme' "$HOME/.vimrc"; then
   sed -i -E 's/^(\s*)colorscheme .*/\1colorscheme interstellar/' "$HOME/.vimrc"
 else
@@ -53,9 +49,9 @@ fi
 
 if want bat; then
 echo "> bat (follows the Interstellar terminal colors)"
-if command -v bat >/dev/null; then
-  BATCFG=$(bat --config-file)
-  mkdir -p "$(dirname "$BATCFG")"; touch "$BATCFG"; bak "$BATCFG"
+if B=$(command -v bat || command -v batcat); then      # Ubuntu's package calls it batcat
+  BATCFG=$($B --config-file)
+  mkdir -p "$(dirname "$BATCFG")"; touch "$BATCFG"
   sed -i '/^--theme/d' "$BATCFG"
   echo '--theme=ansi' >> "$BATCFG"
 fi
@@ -68,7 +64,6 @@ if command -v k9s >/dev/null; then
   mkdir -p "$K9S/skins"
   cp k9s/interstellar.yaml "$K9S/skins/"
   if [ -f "$K9S/config.yaml" ]; then
-    bak "$K9S/config.yaml"
     if grep -qE '^\s*skin:' "$K9S/config.yaml"; then
       sed -i -E 's/^(\s*skin:).*/\1 interstellar/' "$K9S/config.yaml"
     elif grep -qE '^\s*ui:\s*$' "$K9S/config.yaml"; then
@@ -93,7 +88,6 @@ if command -v code >/dev/null; then
   if [ ! -s "$S" ]; then
     echo '{ "workbench.colorTheme": "Interstellar" }' > "$S"
   else
-    bak "$S"
     if grep -q '"workbench.colorTheme"' "$S"; then
       sed -i -E 's/("workbench\.colorTheme"\s*:\s*)"[^"]*"/\1"Interstellar"/' "$S"
     else

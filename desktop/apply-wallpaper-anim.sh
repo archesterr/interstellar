@@ -3,7 +3,7 @@
 # Lock screen stays static. Turn off any time: ./apply-wallpaper-anim.sh --off
 set -euo pipefail
 cd "$(dirname "$0")"
-INTERSTELLAR="$HOME/.local/share/interstellar"; ANIM="$INTERSTELLAR/anim"; ST="$INTERSTELLAR/state"; mkdir -p "$ANIM" "$ST"
+INTERSTELLAR="$HOME/.local/share/interstellar"; ANIM="$INTERSTELLAR/anim"; mkdir -p "$ANIM"
 BASE="$INTERSTELLAR/interstellar-wallpaper-3840x1080.jpg"; [ -f "$BASE" ] || BASE="$(dirname "$PWD")/core/interstellar-wallpaper-3840x1080.jpg"
 STATIC="file://$INTERSTELLAR/interstellar-wallpaper-3840x1080.jpg"
 set_wall() { gsettings set org.gnome.desktop.background picture-uri "$1"; gsettings set org.gnome.desktop.background picture-uri-dark "$1"
@@ -25,7 +25,5 @@ cat > "$ANIM/interstellar-breathe.xml" <<XML
 </background>
 XML
 xmllint --noout "$ANIM/interstellar-breathe.xml" 2>/dev/null || true
-cur=$(gsettings get org.gnome.desktop.background picture-uri)
-[ -f "$ST/wallpaper.prev" ] || [[ "$cur" == *interstellar-breathe* ]] || echo "$cur" > "$ST/wallpaper.prev"
 set_wall "file://$ANIM/interstellar-breathe.xml"
 echo "  ✓ wallpaper: breathing amber mist  (static again: desktop/apply-wallpaper-anim.sh --off)"
